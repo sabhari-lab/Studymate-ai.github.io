@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>StudyMate AI - Personal Exam Study Planner</title>
+<meta name="claude:search" content="An exam study planner. Enter subjects, exam dates and difficulty, or upload a text PDF timetable, to get a day-by-day study timetable with breaks and meals. Navy and gold design.">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+:root{--navy:#14213d;--gold:#a8832f;--bg:#fff;--soft:#f7f8fb;--text:#263247;--muted:#677389;--line:#dce2ec;--btn:#14213d;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--navy:#dfe7fb;--gold:#dcb95f;--bg:#10172a;--soft:#18223a;--text:#dde3ef;--muted:#9ea9bf;--line:#2d3955;--btn:#2c4373;color-scheme:dark}}
+:root[data-theme="dark"]{--navy:#dfe7fb;--gold:#dcb95f;--bg:#10172a;--soft:#18223a;--text:#dde3ef;--muted:#9ea9bf;--line:#2d3955;--btn:#2c4373;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Arial,Helvetica,sans-serif;background:var(--bg);color:var(--text);line-height:1.6}
+header{display:flex;justify-content:space-between;padding:18px 6%;border-bottom:1px solid var(--line);font-size:22px;font-weight:800;color:var(--navy)}
+header b,h1 span{color:var(--gold)}
+main{width:min(100% - 28px,860px);margin:auto}
+.hero{text-align:center;padding:40px 0 28px;color:var(--muted)}
+h1{color:var(--navy);font-size:clamp(30px,6vw,46px);line-height:1.15;margin-bottom:12px}
+h2,h3{color:var(--navy);margin-bottom:12px}
+h2{font-size:19px}h3{font-size:15px}
+form{border:1px solid var(--line);border-top:4px solid var(--gold);border-radius:14px;padding:20px;margin-bottom:36px}
+label{display:block;font-size:13px;font-weight:700;color:var(--navy)}
+input,select{width:100%;min-height:44px;margin-top:5px;padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);font-size:16px}
+.grid,.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:18px}
+hr{border:0;border-top:1px solid var(--line);margin:24px 0}
+.upload,.row{border:1px solid var(--line);border-radius:10px;padding:14px;background:var(--soft)}
+.upload{border:1.5px dashed var(--gold);margin-bottom:18px}
+.row{align-items:end;margin-bottom:12px}
+button{min-height:44px;padding:8px 15px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--navy);font-weight:700;cursor:pointer}
+.go{width:100%;background:var(--btn);border:0;color:#fff;font-size:15px}
+.check{display:flex;gap:10px;align-items:center;margin-bottom:10px}
+.check input{width:18px;min-height:18px;margin:0;accent-color:var(--gold)}
+#error{color:#c2484a;font-weight:700;margin:8px 0}
+.day{border:1px solid var(--line);border-left:4px solid var(--gold);border-radius:10px;margin-bottom:14px;break-inside:avoid}
+.day h3{padding:12px 15px;margin:0;background:var(--soft)}
+.s{display:flex;flex-wrap:wrap;gap:4px 16px;padding:10px 15px;border-top:1px solid var(--line);font-size:13px}
+.s time{min-width:150px;font-weight:700;color:var(--navy)}
+.s small{display:block;color:var(--muted)}
+.break,.meal{background:var(--soft)}.meal strong,.exam{color:var(--gold)}
+footer{text-align:center;padding:22px;color:var(--muted);font-size:12px}
+@media print{header,.hero,form,footer{display:none}}
+</style>
+</head>
+<body>
+<header><span>StudyMate <b>AI</b></span></header>
+<main>
+<section class="hero">
+<h1>Plan your studies.<br><span>Achieve your goals.</span></h1>
+<p>Create a personal study timetable from your exams, available time and subject difficulty.</p>
+</section>
+<form id="form">
+<h2>Student details</h2>
+<label>Student name<input id="name" placeholder="Enter your name" required></label><br>
+<div class="grid">
+<label>Daily study hours<select id="hours"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></label>
+<label>Start time<input type="time" id="start" value="18:00" required></label>
+<label>Short break (minutes)<select id="gap"><option>5</option><option selected>10</option><option>15</option><option>20</option></select></label>
+</div>
+<hr>
+<h2>Exam timetable</h2>
+<div class="upload">
+<label>Upload a text PDF (dates like 15/01/2027)<input type="file" id="file" accept=".pdf"></label>
+<p id="status" role="status"></p>
+</div>
+<h3>Or add subjects manually</h3>
+<div id="list"></div>
+<button type="button" id="add">+ Add subject</button>
+<hr>
+<h2>Study preferences</h2>
+<label class="check"><input type="checkbox" id="rev" checked>Revision</label>
+<label class="check"><input type="checkbox" id="test">Practice tests</label>
+<label class="check"><input type="checkbox" id="brk" checked>Short breaks</label>
+<p id="error" role="alert"></p>
+<button class="go">Generate my study plan</button>
+</form>
+<section id="out"></section>
+</main>
+<footer>StudyMate AI © 2026 | Study Smart. Achieve More.</footer>
+<script>
+const $=id=>document.getElementById(id);
+const esc=v=>String(v).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const rank={Difficult:1,Moderate:2,Easy:3},weight={Difficult:1.5,Moderate:1,Easy:.75};
+const byRank=a=>[...a].sort((x,y)=>rank[x.level]-rank[y.level]);
+
+function add(name='',date=''){
+  const r=document.createElement('div');r.className='row';
+  r.innerHTML=`<label>Subject<input class="n" value="${esc(name)}" required></label>
+  <label>Exam date<input type="date" class="d" min="${iso(new Date())}" value="${date}" required></label>
+  <label>Difficulty<select class="l"><option>Easy</option><option selected>Moderate</option><option>Difficult</option></select></label>
+  <button type="button">Remove</button>`;
+  r.querySelector('button').onclick=()=>r.remove();
+  $('list').appendChild(r);
+}
+add();$('add').onclick=()=>add();
+
+const subjects=()=>[...document.querySelectorAll('.row')].map(r=>({
+  name:r.querySelector('.n').value.trim(),date:r.querySelector('.d').value,level:r.querySelector('.l').value
+})).filter(s=>s.name&&s.date);
+
+$('file').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  $('status').textContent='Reading your timetable...';
+  try{
+    pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;
+    let text='',added=0;
+    for(let p=1;p<=pdf.numPages;p++){
+      const c=await(await pdf.getPage(p)).getTextContent();
+      let y=null;
+      for(const i of c.items){
+        if(y!==null&&Math.abs(i.transform[5]-y)>3)text+='\n';
+        text+=i.str+' ';y=i.transform[5];
+      }
+      text+='\n';
+    }
+    for(const line of text.split('\n')){
+      const m=line.match(/\b(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4}|\d{2})\b/);
+      if(!m||/timetable|examination|university|college|semester|date/i.test(line))continue;
+      const day=+m[1],mon=+m[2],yr=+m[3]<100?2000+ +m[3]:+m[3],d=new Date(yr,mon-1,day);
+      if(d.getDate()!==day||d.getMonth()!==mon-1)continue;
+      const name=line.replace(m[0],'').replace(/\s+/g,' ').replace(/^[\s\-:|,]+|[\s\-:|,]+$/g,'');
+      if(name.length<2||subjects().some(s=>s.name.toLowerCase()===name.toLowerCase()&&s.date===iso(d)))continue;
+      add(name,iso(d));added++;
+    }
+    if(added)document.querySelectorAll('.row').forEach(r=>{if(!r.querySelector('.n').value&&!r.querySelector('.d').value)r.remove()});
+    $('status').textContent=added?`${added} subject(s) added. Please check names and dates.`:'No subjects found. Please add them manually.';
+  }catch(err){$('status').textContent='Could not read this PDF. Please add subjects manually.'}
+};
+
+const time=m=>new Date(2000,0,1,0,m).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',hour12:true});
+
+// Which subjects to study on a given day
+function pick(all,day){
+  const up=all.filter(s=>s.date>=day).sort((a,b)=>a.date.localeCompare(b.date));
+  if(!up.length)return[];
+  const left=Math.round((new Date(up[0].date)-new Date(day))/864e5);
+  if(left===0)return up.filter(s=>s.date>day).slice(0,1);
+  return left===1?[up[0]]:byRank(up);
+}
+
+function sessions(list,o){
+  const out=[],ordered=byRank(list),total=ordered.reduce((t,s)=>t+weight[s.level],0);
+  const meals=[['Breakfast',420,600],['Lunch',720,840],['Dinner',1140,1260]];
+  let now=o.start,block=0,breaks=0;
+  const push=(type,len,title,note)=>{out.push({type,a:now,b:now+len,title,note});now+=len};
+  ordered.forEach((s,n)=>{
+    let left=Math.round(o.hours*60*weight[s.level]/total);
+    while(left>0){
+      const kind=o.test&&(!o.rev||block%2)?'Practice test':'Revision';
+      const len=Math.min(kind==='Revision'?60:40,left),from=now;
+      push('study',len,s.name,`${kind}, ${s.level} priority`);
+      left-=len;block++;
+      if(o.hours>5){
+        const i=meals.findIndex(m=>Math.max(from,m[1])<Math.min(m[2],from+len));
+        if(i>=0)push('meal',30,meals.splice(i,1)[0][0],'Meal break');
+      }
+      if(o.brk&&breaks<o.max&&(left>0||n<ordered.length-1)){push('break',o.gap,'Short break',o.gap+' minutes rest');breaks++}
+    }
+  });
+  return out;
+}
+
+$('form').onsubmit=e=>{
+  e.preventDefault();
+  const all=subjects(),today=iso(new Date()),hours=+$('hours').value;
+  const [h,m]=$('start').value.split(':').map(Number);
+  const o={hours,start:h*60+m,gap:+$('gap').value,brk:$('brk').checked,rev:$('rev').checked,test:$('test').checked,max:hours<=2?1:hours<=5?2:3};
+  const keys=new Set(all.map(s=>s.name.toLowerCase()+s.date));
+  const msg=!$('name').value.trim()?'Please enter your name.':!all.length?'Add at least one subject with an exam date.':!o.rev&&!o.test?'Select Revision or Practice tests.':keys.size<all.length?'A subject and date is entered twice.':all.some(s=>s.date<today)?'An exam date is in the past.':'';
+  $('error').textContent=msg;if(msg)return;
+  const last=all.map(s=>s.date).sort().pop();
+  let html=`<h2>${esc($('name').value.trim())}’s study schedule</h2><p>${all.length} subject(s), ${hours} study hour(s) per day</p><br>`;
+  for(const d=new Date();iso(d)<=last;d.setDate(d.getDate()+1)){
+    const day=iso(d),list=pick(all,day),exams=all.filter(s=>s.date===day);
+    html+=`<div class="day"><h3>${d.toLocaleDateString('en-IN',{weekday:'long',day:'2-digit',month:'short',year:'numeric'})}</h3>`;
+    exams.forEach(s=>html+=`<div class="s exam"><strong>Exam day: ${esc(s.name)}</strong></div>`);
+    sessions(list,o).forEach(x=>html+=`<div class="s ${x.type}"><time>${time(x.a)} - ${time(x.b)}</time><div><strong>${esc(x.title)}</strong><small>${esc(x.note)}</small></div></div>`);
+    html+='</div>';
+  }
+  $('out').innerHTML=html;
+  $('out').scrollIntoView({behavior:'smooth'});
+};
+</script>
+</body>
+</html>
